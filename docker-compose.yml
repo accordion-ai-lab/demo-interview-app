@@ -1,0 +1,75 @@
+# Explicit project name so volumes and networks are namespaced separately from
+# anything else running on the same host.
+name: recipebox
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: recipebox-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: recipebox
+    ports:
+      # Host 5433 so a Postgres already on 5432 doesn't collide.
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d recipebox"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    image: recipebox-api:dev
+    container_name: recipebox-api
+    ports:
+      # Same port inside and outside the container: the bundled sample recipe
+      # site is served by the API itself, so http://localhost:8100/sample-site/...
+      # has to resolve both from your browser and from inside this container.
+      - "8100:8100"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: recipebox
+      API_PORT: 8100
+      # LLM pass-through from the shell or a repo-root .env. With no key the
+      # ingestion agent falls back to the offline heuristic extractor.
+      LLM_PROVIDER: ${LLM_PROVIDER:-auto}
+      LLM_MODEL: ${LLM_MODEL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      # Source is bind-mounted for hot reload; the virtualenv lives at
+      # /opt/venv inside the image so the mount doesn't mask it.
+      - ./api:/usr/src/api
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ui:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile.dev
+    image: recipebox-ui:dev
+    container_name: recipebox-ui
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./ui:/usr/src/ui
+      # Container-native node_modules, masking any host install.
+      - ui_node_modules:/usr/src/ui/node_modules
+    environment:
+      # Browser-visible: the browser calls the host-mapped API port directly.
+      VITE_API_URL: http://localhost:8100
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
+  ui_node_modules:
