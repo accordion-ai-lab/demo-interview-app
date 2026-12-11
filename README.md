@@ -25,9 +25,31 @@ The [Product behaviour](#product-behaviour) section is the specification. Where 
 that section disagree, the app is wrong. You may add tools, dependencies, services and files
 freely, and restructure code where it makes the system more testable.
 
-## Running it
+## Prerequisites
 
-Requires Docker Desktop.
+To run the app you need only:
+
+- **Docker Desktop**, or any Docker Engine with the Compose v2 plugin (`docker compose version`
+  should work). Postgres, the API and the UI all run in containers, so you do not need Python,
+  Node, uv, bun or Postgres installed.
+- **Git**, to clone the repository.
+
+Also check that:
+
+- Ports **3100**, **8100** and **5433** are free.
+- You have an internet connection for the first run, which pulls base images and installs
+  dependencies. After that the app works offline.
+- On Windows, you run `./dev.sh` from WSL2 or Git Bash. Alternatively, skip the script and run
+  `docker compose up -d --build`, which does the same thing on any platform.
+
+No API key is needed (see [The AI agent and running offline](#the-ai-agent-and-running-offline)).
+
+Not required, but you may want them for the exercise: a local Python 3.12 with
+[uv](https://docs.astral.sh/uv/) and Node 22 with [bun](https://bun.sh) if you prefer running
+tools on your machine rather than through `docker compose exec`, and whatever your chosen test
+tools need (for example, browser binaries for end-to-end tests).
+
+## Running it
 
 ```bash
 ./dev.sh
